@@ -340,6 +340,11 @@
 
   function requestSessionSwitch(next) {
     if (next.time === state.session.time && next.hall === state.session.hall) return;
+    if (heldSelection?.holdUntil <= Date.now()) heldSelection = null;
+    if (heldSelection?.session.time === next.time && heldSelection.session.hall === next.hall) {
+      restoreHeldSelection();
+      return;
+    }
     if (state.seats.length) {
       heldSelection = {
         session: { ...state.session },
@@ -352,9 +357,10 @@
     applySession(next);
   }
 
-  function applySession(next) {
+  function applySession(next, selection) {
     state.session = { ...next, date: state.session.date };
-    state.seats = [];
+    state.seats = selection?.seats ?? [];
+    state.holdUntil = selection?.holdUntil ?? 0;
     state.conflictSeats = [];
     buildHall();
     wireSeats();
@@ -370,6 +376,17 @@
       $("#seatTrayToggle")?.setAttribute("aria-expanded", "false");
     }
     pendingSession = null;
+  }
+
+  function restoreHeldSelection() {
+    const held = heldSelection;
+    heldSelection = null;
+    pendingSeat = null;
+    if (!held) return;
+    const expired = held.holdUntil <= Date.now();
+    applySession(held.session, expired ? undefined : held);
+    if (expired) go("expired");
+    else showToast(`Вернулись на ${held.session.time} · ${held.session.hall}`);
   }
 
   /* ---------------------------------------------------------------
@@ -403,7 +420,11 @@
       (el) => (el.textContent = `${countLabel()} · ${rub(total)}`)
     );
     $$('[data-bind="seatsCountLabel"]').forEach((el) => (el.textContent = countLabel()));
-    $$('[data-bind="total"]').forEach((el) => (el.textContent = rub(total)));
+    $$('[data-bind="total"]').forEach((el) => rollSum(el, total));
+    const poster = filmPoster(state.film.id);
+    if (poster) $$(".whead__poster").forEach((img) => {
+      if (img.src !== poster) img.src = poster;
+    });
     $$('[data-bind="amountMeta"]').forEach(
       (el) => (el.textContent = countLabel())
     );
@@ -1163,10 +1184,14 @@
 
   let resumeTrigger = null;
 
+  function filmPoster(id) {
+    return $(`.session[data-film="${id}"]`)?.closest(".film")?.querySelector(".film__poster")?.src;
+  }
+
   function openResumeOrder(pending, trigger) {
     resumeTrigger = trigger;
     $("#resumeFilm").textContent = pending.film.title;
-    $("#resumePoster").src = pending.film.poster;
+    $("#resumePoster").src = filmPoster(pending.film.id) || pending.film.poster;
     $("#resumeSession").textContent = `${pending.session.date}, ${pending.session.time} · ${pending.session.hall}`;
     $("#resumeSeats").textContent = pending.seats
       .slice()
@@ -1200,8 +1225,6 @@
       tiger: "Бумажный тигр",
     })[btn.dataset.film] || state.film.title;
     state.film.poster = `img/${btn.dataset.film}.jpg`;
-    const poster = $('[data-bind="poster"]');
-    if (poster) poster.src = state.film.poster;
     state.seats = [];
     state.conflictSeats = [];
     heldSelection = null;
@@ -1608,24 +1631,8 @@
     const no = $("#switchConfirmNo");
     if (no) {
       no.addEventListener("click", () => {
-        const held = heldSelection;
-        heldSelection = null;
-        pendingSeat = null;
         $("#switchConfirm").hidden = true;
-        if (held) {
-          applySession(held.session);
-          if (held.holdUntil <= Date.now()) {
-            go("expired");
-            return;
-          }
-          state.seats = held.seats.map((s) => ({ ...s }));
-          state.holdUntil = held.holdUntil;
-          buildHall();
-          wireSeats();
-          syncSeats();
-          renderSeatsState();
-          showToast(`Вернулись на ${held.session.time} · ${held.session.hall}`);
-        }
+        restoreHeldSelection();
       });
     }
 
@@ -2005,50 +2012,31 @@
     });
   }
 
-  // Суммы меняются прокруткой цифр: строка не подменяется рывком
+  // При новом выборе мест отменяем предыдущую анимацию суммы.
   const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const fmtRub = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
-  function rollSum(el) {
-    if (prefersReduced || el._rolling) return;
-    const shown = (el.textContent || "").trim();
-    const shownDigits = shown.replace(/[^\d]/g, "");
-    const inFlight = el._rollTarget;
-    if (!shownDigits) return;
-    const to = Number(shownDigits);
-    const from = Number(el.dataset.rollFrom || shownDigits);
-    if (!Number.isFinite(to) || to === from) {
-      el.dataset.rollFrom = String(to);
-      el._rollTarget = null;
+  const amountAnimations = new WeakMap();
+  function rollSum(el, total) {
+    const previous = amountAnimations.get(el);
+    if (previous?.total === total) return;
+    if (previous) cancelAnimationFrame(previous.frame);
+    const from = Number(el.textContent.replace(/\D/g, ""));
+    if (prefersReduced || !from || !total || total === from || !el.closest('.screen[data-active="true"]')) {
+      el.textContent = rub(total);
+      amountAnimations.delete(el);
       return;
     }
-    const suffix = shown.slice(shown.lastIndexOf(shownDigits) + shownDigits.length);
-    const dur = 240;
     const start = performance.now();
-    el._rolling = true;
+    const animation = { total, frame: 0 };
     const tick = (now) => {
-      const k = Math.min(1, (now - start) / dur);
+      const k = Math.min(1, (now - start) / 240);
       const eased = 1 - Math.pow(1 - k, 3);
-      el.textContent = fmtRub(Math.round(from + (to - from) * eased)) + suffix;
-      if (k < 1) requestAnimationFrame(tick);
-      else {
-        el.textContent = shown;
-        el.dataset.rollFrom = String(to);
-        el._rolling = false;
-        el._rollTarget = null;
-      }
+      el.textContent = rub(Math.round(from + (total - from) * eased));
+      if (k < 1) animation.frame = requestAnimationFrame(tick);
+      else amountAnimations.delete(el);
     };
-    requestAnimationFrame(tick);
+    animation.frame = requestAnimationFrame(tick);
+    amountAnimations.set(el, animation);
   }
-  $$('[data-bind="total"], .sticky-cta__value').forEach((el) => {
-    el.dataset.rollFrom = (el.textContent || "").replace(/[^\d]/g, "");
-    new MutationObserver(() => {
-      if (el._rolling) return;
-      const next = (el.textContent || "").replace(/[^\d]/g, "");
-      if (!next || next === el.dataset.rollFrom) return;
-      el._rollTarget = next;
-      rollSum(el);
-    }).observe(el, { childList: true, characterData: true, subtree: true });
-  });
 
   buildHall();
   renderSessionBar();
