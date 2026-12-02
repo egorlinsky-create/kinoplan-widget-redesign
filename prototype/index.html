@@ -96,6 +96,7 @@
               <button type="button" data-qty="2" aria-pressed="true">2</button>
               <button type="button" data-qty="3" aria-pressed="false">3</button>
               <button type="button" data-qty="4" aria-pressed="false">4</button>
+              <button type="button" data-qty="5" aria-pressed="false">5</button>
             </div>
             <button class="btn btn--primary btn--block" type="button" id="suggestPick">Предложить места</button>
             <p class="field__hint">Если рядом в одном ряду мест не хватит, покажем предупреждение и оставим выбор как был.</p>
@@ -185,7 +186,7 @@
           </div>
           <div class="resume__actions">
             <button class="btn btn--ghost" type="button" id="resumeCancel">Отменить заказ</button>
-            <button class="btn btn--primary" type="button" id="resumeContinue">Перейти к оплате</button>
+            <button class="btn btn--primary" type="button" id="resumeContinue">Продолжить оформление</button>
           </div>
         </section>
       </div>
@@ -194,10 +195,10 @@
         <div class="overlay__backdrop" data-interrupt-close></div>
         <section class="interrupt__card" role="dialog" aria-modal="true" aria-labelledby="interruptTitle" tabindex="-1">
           <h2 class="interrupt__title" id="interruptTitle">Хотите прервать покупку?</h2>
-          <p class="interrupt__text">Места и контакты останутся за вами ещё 15 минут. Вернуться можно с того же шага.</p>
+          <p class="interrupt__text">Вы вернётесь к сеансам кинотеатра.</p>
           <div class="interrupt__actions">
-            <button class="btn btn--primary btn--block" type="button" data-interrupt-close>Ой, я случайно</button>
-            <button class="btn btn--ghost btn--block" type="button" id="interruptConfirm">Да, хочу</button>
+            <button class="btn btn--primary btn--block" type="button" data-interrupt-close>Продолжить покупку</button>
+            <button class="btn btn--ghost btn--block" type="button" id="interruptConfirm">К сеансам</button>
           </div>
         </section>
       </div>
@@ -357,7 +358,7 @@
 
           <button class="whead__profile" type="button" data-profile>
             <svg class="whead__profile-icon" data-icon="guest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg>
-            <svg class="whead__profile-icon" data-icon="user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.4"/><path d="M5 19.5c1.4-3 3.9-4.5 7-4.5s5.6 1.5 7 4.5"/></svg>
+            <svg class="whead__profile-icon" data-icon="user" aria-hidden="true"><use href="#ant-user-outlined"/></svg>
             <span data-profile-label>Войти</span>
           </button>
           <button class="whead__close" type="button" data-interrupt aria-label="Закрыть виджет">
@@ -394,6 +395,7 @@
             </div>
             
 
+            <div class="limit-hint" id="hallHint" role="status" aria-live="polite" hidden></div>
             <div class="hall-stage">
               <div class="hall hall--card">
                 <div class="hall__screen"><span>ЭКРАН</span></div>
@@ -420,16 +422,16 @@
           <div class="sheet sheet--side">
             <div class="sheet__panel">
             <div class="sheet__head">
-              <strong data-bind="selTitle">Выберите места</strong>
-              <span data-bind="selCount" id="selCount">0 из 6</span>
+              <strong>Ваш заказ</strong>
+              <span data-bind="selCount" id="selCount">0 из 5</span>
             </div>
 
-            <div class="limit-hint" id="hallHint" role="status" aria-live="polite" hidden></div>
+            <p class="sheet__empty" id="emptySelection">Нажмите на свободное место на схеме.</p>
             <div class="selchips" id="selChips"></div>
             <button class="btn btn--primary btn--block" type="button" id="toCheckout" data-muted="true">
               <span data-bind="ctaLabel">Выберите места</span>
             </button>
-            <p class="field__hint">Места держим 15 минут. За один заказ — до 6 мест.</p>
+            <p class="field__hint">Места держим 15 минут. До 5 мест в заказе.</p>
             </div>
             <div class="sheet__footer">
               <button class="sheet__toggle" type="button" id="seatTrayToggle" aria-expanded="false">
@@ -452,12 +454,12 @@
           <img class="whead__poster" src="img/rocky.jpg" alt="">
           <div class="whead__text">
             <div class="whead__title" data-bind="filmTitle">Рокки — это я</div>
-            <div class="whead__meta">Следующий шаг: Оплата</div>
+            <div class="whead__meta" data-bind="sessionMeta">20 ноября, 17:05 · Зал 5 · 2D</div>
           </div>
 
           <button class="whead__profile" type="button" data-profile>
             <svg class="whead__profile-icon" data-icon="guest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg>
-            <svg class="whead__profile-icon" data-icon="user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.4"/><path d="M5 19.5c1.4-3 3.9-4.5 7-4.5s5.6 1.5 7 4.5"/></svg>
+            <svg class="whead__profile-icon" data-icon="user" aria-hidden="true"><use href="#ant-user-outlined"/></svg>
             <span data-profile-label>Войти</span>
           </button>
           <button class="whead__close" type="button" data-interrupt aria-label="Закрыть виджет">
@@ -494,10 +496,10 @@
                 <div class="co-order__total"><span>Итого</span><strong data-bind="total">1 300 ₽</strong></div>
               </section>
 
-              <p class="co-assure">Данные передаются по защищённому соединению. Билет вернётся на почту, даже если закрыть виджет.</p>
             </div>
 
             <div class="co__main">
+              <h1 class="co__title">Оформление</h1>
               <section class="co-card">
                 <h2 class="co-card__title">Куда отправить билеты</h2>
                 <div class="auth-strip" id="authStrip"></div>
@@ -509,13 +511,13 @@
                     <div class="field__error">Адрес выглядит неполным. Проверьте — билеты придут на него.</div>
                   </div>
                   <div class="field" data-field="phone">
-                    <label class="field__label" for="phone">Телефон</label>
+                    <label class="field__label" for="phone">Телефон — необязательно</label>
                     <div class="phone-field">
                       <span class="phone-field__prefix" aria-hidden="true">+7</span>
                       <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="900 000-00-00" value="">
                     </div>
-                    <div class="field__hint">По нему вернём билет и свяжемся по заказу.</div>
-                    <div class="field__error">Нужно 10 цифр номера — без них не сможем вернуть билет.</div>
+                    <div class="field__hint">На этот номер придёт ссылка на билет.</div>
+                    <div class="field__error">Проверьте номер. После +7 должно быть 10 цифр.</div>
                   </div>
                 </div>
                 <div class="checkout-recipient" id="savedContacts" hidden>
@@ -568,22 +570,13 @@
                 </div>
               </section>
 
-              <section class="co-card co-card--consent">
-                <label class="consent" data-consent>
-                  <input type="checkbox" id="consent">
-                  <span class="consent__text">Согласен с <a href="#" onclick="return false">условиями покупки и возврата</a> и <a href="#" onclick="return false">обработкой персональных данных</a></span>
-                </label>
-                <p class="consent-error" id="consentError" role="alert" hidden>Без согласия нельзя продолжить. Поставьте галочку — и оплата станет доступна.</p>
-              </section>
             </div>
           </div>
         </div>
 
-        <footer class="sticky-cta">
-          <button class="btn btn--ghost sticky-cta__back" type="button" data-back="seats">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-            Назад
-          </button>
+        <footer class="sticky-cta checkout-footer">
+          <p class="checkout-footer__terms">Нажимая «Перейти к оплате», вы принимаете <a href="#" data-demo-document>условия покупки и возврата</a> и даёте <a href="#" data-demo-document>согласие на обработку персональных данных</a>.</p>
+          <div class="sticky-cta__sum"><span class="sticky-cta__label">Итого</span><strong class="sticky-cta__value" data-bind="total">900 ₽</strong></div>
           <button class="btn btn--primary" type="button" id="toPayment">Перейти к оплате</button>
         </footer>
       </section>
@@ -604,7 +597,7 @@
 
           <button class="whead__profile" type="button" data-profile>
             <svg class="whead__profile-icon" data-icon="guest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg>
-            <svg class="whead__profile-icon" data-icon="user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.4"/><path d="M5 19.5c1.4-3 3.9-4.5 7-4.5s5.6 1.5 7 4.5"/></svg>
+            <svg class="whead__profile-icon" data-icon="user" aria-hidden="true"><use href="#ant-user-outlined"/></svg>
             <span data-profile-label>Войти</span>
           </button>
           <button class="whead__close" type="button" data-interrupt aria-label="Закрыть виджет">
@@ -649,23 +642,22 @@
                 </section>
                 <section class="card payment-instruction checking" id="checking" hidden aria-live="polite">
                   <span class="payment-check-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg></span>
-                  <h2 id="paymentStatusTitle" tabindex="-1">Проверяем оплату</h2>
+                  <h2 id="paymentStatusTitle" tabindex="-1">Ждём подтверждение банка</h2>
                   <p id="paymentStatusText">Ждём подтверждение банка. Повторно платить не нужно.</p>
                   <button class="btn btn--ghost btn--block" type="button" id="checkPayment" hidden>Проверить статус</button>
                 </section>
               </div>
-              <section class="payment-help" aria-label="Билеты и оплата">
-                <div class="payment-help__copy">
-                  <span class="payment-help__eyebrow">Оплата</span>
-                  <h2>Места за вами</h2>
-                  <p>Подтвердите оплату в банке. Билеты придут на почту — повторно платить не нужно.</p>
-                  <span class="payment-help__status">
-                    <svg class="ant-icon" aria-hidden="true"><use href="#ant-safety-certificate-outlined"></use></svg>
-                    Безопасная оплата
-                  </span>
-                </div>
-                <img class="payment-help__art" src="img/ticket-3d.png" alt="">
-              </section>
+              <aside class="payment-order" aria-label="Ваш заказ">
+                <h2>Ваш заказ</h2>
+                <p data-bind="filmSessionLine">Рокки — это я · 20 ноября, 17:05 · Зал 5</p>
+                <div class="seat-lines" data-bind="seatsList"></div>
+                <div class="payment-order__total"><span>Итого</span><strong data-bind="total">900 ₽</strong></div>
+                <ol class="payment-order__steps" aria-label="Этапы оплаты">
+                  <li data-payment-stage="pay">Оплата в банке</li>
+                  <li data-payment-stage="verify">Подтверждение банка</li>
+                  <li data-payment-stage="issue">Выписываем билеты</li>
+                </ol>
+              </aside>
             </div>
 
           </div>
@@ -697,7 +689,7 @@
 
           <button class="whead__profile" type="button" data-profile>
             <svg class="whead__profile-icon" data-icon="guest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg>
-            <svg class="whead__profile-icon" data-icon="user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.4"/><path d="M5 19.5c1.4-3 3.9-4.5 7-4.5s5.6 1.5 7 4.5"/></svg>
+            <svg class="whead__profile-icon" data-icon="user" aria-hidden="true"><use href="#ant-user-outlined"/></svg>
             <span data-profile-label>Войти</span>
           </button>
           <button class="whead__close" type="button" data-interrupt aria-label="Закрыть виджет">
@@ -712,7 +704,7 @@
         <div class="screen__scroll">
           <div class="fin">
             <h1 class="fin__title" tabindex="-1">Бронь истекла</h1>
-            <p class="fin__text">Места снова в продаже. Данные из формы остались — можно выбрать места заново и не вводить контакты.</p>
+            <p class="fin__text">Места освободились. Выберите доступные места заново.</p>
             <p class="fin__line" data-bind="filmSessionLine">Рокки — это я · 20 ноября, 17:05 · Зал 5</p>
             <div class="fin__actions">
               <button class="btn btn--primary btn--block" type="button" id="expiredRetry">Выбрать места заново</button>
@@ -732,23 +724,27 @@
           </button>
           <button class="whead__profile" type="button" data-profile>
             <svg class="whead__profile-icon" data-icon="guest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg>
-            <svg class="whead__profile-icon" data-icon="user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.4"/><path d="M5 19.5c1.4-3 3.9-4.5 7-4.5s5.6 1.5 7 4.5"/></svg>
+            <svg class="whead__profile-icon" data-icon="user" aria-hidden="true"><use href="#ant-user-outlined"/></svg>
             <span data-profile-label>Войти</span>
           </button>
         </header>
         <div class="screen__scroll">
           <div class="ok">
-            <h1 class="ok__title" tabindex="-1">Заказ успешно оформлен</h1>
-            <div class="ok__qr" id="qrTicket"></div>
-            <div class="ok__pair">
-              <span class="ok__label">Номер заказа</span>
-              <strong class="ok__value" id="ticketOrder">37686777</strong>
+            <div class="ok__heading">
+              <svg class="ok__check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>
+              <div><h1 class="ok__title" tabindex="-1">Билеты готовы</h1><p class="ok__label">Почта для отправки билетов: <strong data-bind="emailEcho">name@mail.ru</strong></p></div>
             </div>
-            <div class="ok__pair">
-              <span class="ok__label">Подтверждение отправлено на почту</span>
-              <strong class="ok__value" data-bind="emailEcho">name@mail.ru</strong>
-            </div>
-            <button class="btn btn--primary ok__btn" type="button" id="downloadTickets">Скачать билет</button>
+            <section class="ok__ticket" aria-label="Демо-билет">
+              <div class="ok__qr" id="qrTicket"></div>
+              <div class="ok__details">
+                <strong data-bind="filmTitle">Рокки — это я</strong>
+                <span data-bind="sessionMeta">20 ноября, 17:05 · Зал 5 · 2D</span>
+                <span data-bind="seatsLine">—</span>
+                <span>Заказ № <strong id="ticketOrder">37686777</strong></span>
+                <span class="ok__label">Демо-QR</span>
+              </div>
+            </section>
+            <button class="btn btn--primary ok__btn" type="button" id="downloadTickets">Скачать демо-билет</button>
             <p class="ok__note">Если вы не получили письмо о подтверждении заказа, проверьте папку Спам или обратитесь в поддержку <a href="mailto:tickets@kinoplan.ru">tickets@kinoplan.ru</a>.</p>
           </div>
         </div>
@@ -769,7 +765,7 @@
           </div>
           <button class="whead__profile" type="button" data-profile>
             <svg class="whead__profile-icon" data-icon="guest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg>
-            <svg class="whead__profile-icon" data-icon="user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.4"/><path d="M5 19.5c1.4-3 3.9-4.5 7-4.5s5.6 1.5 7 4.5"/></svg>
+            <svg class="whead__profile-icon" data-icon="user" aria-hidden="true"><use href="#ant-user-outlined"/></svg>
             <span data-profile-label>Войти</span>
           </button>
           <button class="whead__close" type="button" data-interrupt aria-label="Закрыть виджет">
@@ -814,24 +810,29 @@
 
           <button class="whead__profile" type="button" data-profile>
             <svg class="whead__profile-icon" data-icon="guest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg>
-            <svg class="whead__profile-icon" data-icon="user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.4"/><path d="M5 19.5c1.4-3 3.9-4.5 7-4.5s5.6 1.5 7 4.5"/></svg>
+            <svg class="whead__profile-icon" data-icon="user" aria-hidden="true"><use href="#ant-user-outlined"/></svg>
             <span data-profile-label>Войти</span>
           </button>
           <button class="whead__close" type="button" data-interrupt aria-label="Закрыть виджет">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
           </button>
         </header>
+        <div class="holdbar" hidden>
+          <svg class="holdbar__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2" stroke-linecap="round"/></svg>
+          <span class="holdbar__label">Держим места ещё</span>
+          <span class="holdbar__value" data-timer>14:32</span>
+        </div>
         <div class="screen__scroll">
           <div class="state">
             <div class="state__icon">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 8v5M12 16.5h.01"/><circle cx="12" cy="12" r="9"/></svg>
             </div>
-            <h1 class="state__title">Банк отклонил платёж</h1>
-            <p class="state__text">Можно повторить оплату или выбрать другой способ, пока действует бронь.</p>
+            <h1 class="state__title" tabindex="-1">Банк отклонил платёж</h1>
+            <p class="state__text">Места остаются в заказе, пока действует бронь. Повторите оплату или выберите другой способ.</p>
             <div class="alts">
               <div class="alt-row"><span>Итого к оплате</span><strong data-bind="total">900 ₽</strong></div>
               <div class="stack">
-                <button class="btn btn--primary btn--block" type="button" data-nav="payment">Повторить оплату</button>
+                <button class="btn btn--primary btn--block" type="button" data-nav="payment">Оплатить ещё раз</button>
                 <button class="btn btn--ghost btn--block" type="button" data-back="checkout">Выбрать другой способ</button>
               </div>
             </div>

@@ -4,7 +4,8 @@
 (() => {
   "use strict";
 
-  const MAX_SEATS = 6;
+  const MAX_SEATS = 5;
+  const HOLD_MS = 15 * 60 * 1000;
   const HALL = { rows: 11, cols: 13 };
 
   // Ценовые зоны: цвет = цена. Как «ценовые пояса» в кассовых системах.
@@ -24,7 +25,6 @@
     payChosen: false,
     email: "",
     phone: "",
-    consent: false,
     holdUntil: 0,
     user: null,
     bonusUse: false,
@@ -209,10 +209,13 @@
   }
 
   function selectSeat(btn) {
+    updateTimer();
+    if (state.screen !== "seats") return;
     if (btn.dataset.taken === "true") {
       rejectSeat(btn, "Это место уже занято — выберите свободное рядом.");
       return;
     }
+    if (heldSelection?.holdUntil <= Date.now()) heldSelection = null;
     if (heldSelection) {
       pendingSeat = btn;
       const confirm = $("#switchConfirm");
@@ -341,6 +344,7 @@
       heldSelection = {
         session: { ...state.session },
         seats: state.seats.map((s) => ({ ...s })),
+        holdUntil: state.holdUntil,
       };
     }
     // Переходим сразу: подтверждение спрашиваем не на смене сеанса,
@@ -424,8 +428,7 @@
       (el) => (el.textContent = `${s.hall} · ${hallArea()} мест${s.soldOut ? " · мест нет" : " · от " + priceLabel(priceForZone("side"))}`)
     );
 
-    const title = $('[data-bind="selTitle"]');
-    if (title) title.textContent = state.seats.length ? `Выбрано мест: ${state.seats.length}` : "Выберите места";
+    $("#emptySelection").hidden = state.seats.length > 0;
     $$('[data-bind="sheetToggleSummary"]').forEach(
       (el) => (el.textContent = state.seats.length ? `${countLabel()} · ${rub(total)}` : "Выбрать места")
     );
@@ -511,10 +514,7 @@
   function renderChips() {
     const box = $("#selChips");
     box.innerHTML = "";
-    if (!state.seats.length) {
-      box.innerHTML = '<div class="selchips__empty">Нажмите на место, чтобы выбрать.</div>';
-      return;
-    }
+    box.hidden = !state.seats.length;
     state.seats
       .slice()
       .sort((a, b) => a.row - b.row || a.col - b.col)
@@ -567,7 +567,7 @@
   }
 
   function syncSeats() {
-    if (state.seats.length && !state.holdUntil) state.holdUntil = Date.now() + 15 * 60 * 1000;
+    if (state.seats.length && !state.holdUntil) state.holdUntil = Date.now() + HOLD_MS;
     if (!state.seats.length) state.holdUntil = 0;
     updateTimer();
     $$(".seat").forEach((btn) => {
@@ -576,7 +576,8 @@
     });
     renderChips();
     bind();
-    savePendingOrder();
+    if (state.seats.length) savePendingOrder();
+    else if (!heldSelection && state.screen !== "afisha") clearPendingOrder();
     // профилактика ошибки: лимит виден до того, как человек в него упрётся
     if (state.seats.length >= MAX_SEATS) {
       showHallHint(`Выбрано ${MAX_SEATS} — это максимум на один заказ. Снимите место, чтобы выбрать другое, или оформляйте.`, "warn");
@@ -593,7 +594,7 @@
     $("#authBtnLabel").textContent = signed ? "Профиль" : "Войти";
     $("#authBtn").dataset.auth = String(signed);
     $$("[data-profile-label]").forEach(
-      (el) => (el.textContent = signed ? state.user?.name || "Профиль" : "Войти")
+      (el) => (el.textContent = signed ? "Профиль" : "Войти")
     );
     $$("[data-profile]").forEach((el) => (el.dataset.auth = String(signed)));
     const strip = $("#authStrip");
@@ -790,6 +791,11 @@
     const ov = $("#interruptOverlay");
     if (!ov || ov.dataset.open === "true") return;
     interruptTrigger = document.activeElement;
+    const remaining = Math.max(0, Math.ceil((state.holdUntil - Date.now()) / 1000));
+    const time = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`;
+    $(".interrupt__text", ov).textContent = remaining && state.seats.length
+      ? `Вернуться к заказу можно, пока действует бронь. Осталось ${time}.`
+      : "Вы вернётесь к сеансам кинотеатра.";
     ov.hidden = false;
     ov.getBoundingClientRect();
     ov.dataset.open = "true";
@@ -998,14 +1004,16 @@
     const cta = $("#doPay");
     cta.disabled = !ready;
     cta.textContent = ready
-      ? method.action
+      ? `${method.action}${["card", "sbp", "saved"].includes(state.pay) ? " " + rub(totalPrice()) : ""}`
       : pending
         ? "Ждём ответ банка"
         : issuing
           ? "Готовим билеты…"
           : "Проверяем оплату…";
+    const active = ready ? "pay" : issuing ? "issue" : "verify";
+    const stages = ["pay", "verify", "issue"];
     $$("[data-payment-stage]").forEach(el => {
-      const active = ready ? "pay" : issuing ? "issue" : "verify";
+      el.dataset.complete = String(stages.indexOf(el.dataset.paymentStage) < stages.indexOf(active));
       if (el.dataset.paymentStage === active) el.setAttribute("aria-current", "step");
       else el.removeAttribute("aria-current");
     });
@@ -1027,6 +1035,7 @@
   }
 
   function startDemoPayment(outcome = $("#demoOutcome").value) {
+    updateTimer();
     if (state.screen !== "payment" || ["checking", "issuing"].includes(paymentPhase)) return;
     const attempt = ++paymentAttempt;
     renderPayment("checking");
@@ -1036,7 +1045,8 @@
       if (outcome === "pending") { renderPayment("pending"); return; }
       if (outcome === "error-pay") {
         paymentPhase = "ready";
-        go(state.holdUntil > Date.now() ? "error-pay" : "expired");
+        updateTimer();
+        if (state.screen === "payment") go("error-pay");
         return;
       }
       renderPayment("issuing");
@@ -1054,15 +1064,31 @@
      --------------------------------------------------------------- */
   function go(screen) {
     if ($("#authOverlay").dataset.open === "true") closeAuth(null);
-    if (screen === "afisha" && ["seats", "checkout"].includes(state.screen) && state.seats.length) savePendingOrder();
-    if (screen === "success") clearPendingOrder();
-    if (screen === "expired") clearPendingOrder();
+    if (screen === "afisha" && ["seats", "checkout", "payment", "error-pay"].includes(state.screen) && state.seats.length) savePendingOrder();
+    if (screen === "success" || screen === "expired") clearPendingOrder();
+    if (screen === "expired") {
+      closeResumeOrder();
+      closeInterrupt(null);
+      $("#suggestSheet").hidden = true;
+      $("#switchConfirm").hidden = true;
+      heldSelection = null;
+      pendingSeat = null;
+    }
     if (state.screen === "payment" && screen !== "payment") paymentAttempt++;
     state.screen = screen;
     if (screen === "afisha" && window.__restoreFilters) window.__restoreFilters();
     renderAuth();
     if (screen === "payment") renderPayment("ready");
-    $$(".screen").forEach((el) => (el.dataset.active = el.dataset.screen === screen ? "true" : "false"));
+    const active = $(`.screen[data-screen="${screen}"]`);
+    $$(".screen").forEach((el) => {
+      el.dataset.active = String(el === active);
+      el.inert = el !== active;
+    });
+    const heading = $("h1", active) || $(".whead__title", active);
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
     const scroll = $('.screen[data-screen="' + screen + '"] .screen__scroll');
     if (scroll) scroll.scrollTop = 0;
     if (screen === "seats") {
@@ -1072,9 +1098,6 @@
         $("#seatTrayToggle")?.setAttribute("aria-expanded", "false");
       }
       requestAnimationFrame(centerActiveSession);
-    }
-    if (screen === "success") {
-      $(".ok__title")?.focus({ preventScroll: true });
     }
     hideTip();
   }
@@ -1122,11 +1145,12 @@
   }
 
   function savePendingOrder() {
-    if (!state.seats.length || state.screen === "success") return;
+    if (!state.seats.length || !state.holdUntil) return;
     const data = {
       film: { ...state.film },
       session: { ...state.session },
       seats: state.seats.map((s) => ({ ...s })),
+      holdUntil: state.holdUntil,
     };
     pendingFallback = data;
     try { sessionStorage.setItem(PENDING_KEY, JSON.stringify(data)); } catch {}
@@ -1180,6 +1204,7 @@
     if (poster) poster.src = state.film.poster;
     state.seats = [];
     state.conflictSeats = [];
+    heldSelection = null;
     buildHall();
     wireSeats();
     syncSeats();
@@ -1188,12 +1213,34 @@
     renderSeatsState();
   }
 
+  function restorePendingOrder(pending) {
+    const active = Number.isFinite(pending.holdUntil) && pending.holdUntil > Date.now();
+    state.film = { ...pending.film };
+    state.session = { ...pending.session };
+    state.seats = active ? pending.seats.slice(0, MAX_SEATS).map((s) => ({ ...s })) : [];
+    state.holdUntil = active ? pending.holdUntil : 0;
+    state.conflictSeats = [];
+    heldSelection = null;
+    buildHall();
+    wireSeats();
+    syncSeats();
+    renderSessionBar();
+    renderSeatsState();
+    go(active ? "checkout" : "expired");
+    if (active) showToast("Вернули выбранные места");
+  }
+
   function wire() {
     $$(".session").forEach((btn) => {
       btn.addEventListener("click", () => {
         const pending = readPendingOrder();
-        if (pending && pending.film.id === btn.dataset.film && pending.session.time === btn.dataset.session) {
-          openResumeOrder(pending, btn);
+        const day = $('.date[aria-pressed="true"] .date__num')?.textContent || "20";
+        if (pending?.film.id === btn.dataset.film &&
+            pending.session.time === btn.dataset.session &&
+            pending.session.hall === btn.dataset.hall &&
+            pending.session.date === `${day} ноября`) {
+          if (pending.holdUntil > Date.now()) openResumeOrder(pending, btn);
+          else restorePendingOrder(pending);
           return;
         }
         enterSession(btn);
@@ -1436,6 +1483,8 @@
         }
         if (event.target.closest("#suggestPick")) {
           closeSuggest();
+          updateTimer();
+          if (state.screen !== "seats") return;
           if (state.seats.length && state.seats.length !== qty) {
             showHallHint(`Сейчас выбрано ${state.seats.length}. Подбор заменит выбор на ${qty} мест рядом.`, "info");
           }
@@ -1453,23 +1502,27 @@
     const seatSteps = [16, 18, 20, 22, 24, 26];
     let seatStep = 0;
     const hallWrap = $(".hall-wrap");
+    const hallMap = $(".hall--card");
     function applySeatSize() {
       const base = seatSteps[seatStep];
       document.documentElement.style.setProperty("--seat-size", base + "px");
     }
     // Возвращает true, если масштаб реально изменился.
-    function zoomBy(delta, anchorY) {
+    function zoomBy(delta, anchorY, anchorX) {
       const next = Math.min(seatSteps.length - 1, Math.max(0, seatStep + delta));
       if (next === seatStep) return false;
       const ratio = seatSteps[next] / seatSteps[seatStep];
-      const prevTop = hallWrap ? hallWrap.scrollTop : 0;
+      const prevTop = hallWrap.scrollTop;
+      const prevLeft = hallMap.scrollLeft;
       seatStep = next;
       applySeatSize();
       // держим точку под курсором на месте, иначе схема «убегает» при каждом шаге
       if (hallWrap) {
         const y = typeof anchorY === "number" ? anchorY : hallWrap.clientHeight / 2;
         requestAnimationFrame(() => {
+          const x = anchorX ?? hallMap.clientWidth / 2;
           hallWrap.scrollTop = Math.max(0, (prevTop + y) * ratio - y);
+          hallMap.scrollLeft = Math.max(0, (prevLeft + x) * ratio - x);
         });
       }
       return true;
@@ -1498,11 +1551,36 @@
           const dir = wheelAcc > 0 ? -1 : 1;
           wheelAcc = 0;
           const rect = hallWrap.getBoundingClientRect();
-          zoomBy(dir, e.clientY - rect.top);
+          zoomBy(dir, e.clientY - rect.top, e.clientX - hallMap.getBoundingClientRect().left);
         },
         { passive: false }
       );
     }
+    let pinchDistance = 0;
+    const touchDistance = ([first, second]) =>
+      Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
+    hallMap.addEventListener("touchstart", (event) => {
+      if (event.touches.length === 2) {
+        pinchDistance = touchDistance(event.touches);
+        event.preventDefault();
+      }
+    }, { passive: false });
+    hallMap.addEventListener("touchmove", (event) => {
+      if (event.touches.length !== 2 || !pinchDistance) return;
+      event.preventDefault();
+      const distance = touchDistance(event.touches);
+      const change = distance / pinchDistance;
+      if (change > 1.15 || change < 0.87) {
+        const [first, second] = event.touches;
+        const x = (first.clientX + second.clientX) / 2 - hallMap.getBoundingClientRect().left;
+        const y = (first.clientY + second.clientY) / 2 - hallWrap.getBoundingClientRect().top;
+        zoomBy(change > 1 ? 1 : -1, y, x);
+        pinchDistance = distance;
+      }
+    }, { passive: false });
+    ["touchend", "touchcancel"].forEach((type) => {
+      hallMap.addEventListener(type, () => { pinchDistance = 0; });
+    });
     applySeatSize();
 
     const switchModal = $("#switchConfirm");
@@ -1536,7 +1614,12 @@
         $("#switchConfirm").hidden = true;
         if (held) {
           applySession(held.session);
+          if (held.holdUntil <= Date.now()) {
+            go("expired");
+            return;
+          }
           state.seats = held.seats.map((s) => ({ ...s }));
+          state.holdUntil = held.holdUntil;
           buildHall();
           wireSeats();
           syncSeats();
@@ -1558,6 +1641,8 @@
     });
 
     const goCheckout = () => {
+      updateTimer();
+      if (state.screen !== "seats") return;
       if (!state.seats.length) {
         showHallHint("Сначала выберите хотя бы одно место на схеме — можно нажать на любое свободное.", "info");
         return;
@@ -1620,7 +1705,10 @@
     });
 
     $("#toPayment").addEventListener("click", () => {
-      if (!validateCheckout()) return;
+      updateTimer();
+      if (state.screen !== "checkout") return;
+      if (!state.seats.length) { go("seats"); return; }
+      if (!validateContacts()) return;
       const outcome = $("#demoOutcome").value;
       if (outcome === "error-seat" || outcome === "expired") {
         if (outcome === "error-seat") {
@@ -1660,13 +1748,10 @@
       e.target.value = formatPhone(state.phone);
       clearInvalid("phone");
     });
-    $("#consent").addEventListener("change", (e) => {
-      state.consent = e.target.checked;
-      $("[data-consent]").dataset.invalid = "false";
-      e.target.removeAttribute("aria-invalid");
-      const error = $("#consentError");
-      if (error) error.hidden = true;
-    });
+    $$("[data-demo-document]").forEach((link) => link.addEventListener("click", (event) => {
+      event.preventDefault();
+      showToast("Документ откроется в рабочей версии виджета.");
+    }));
 
     const paymentQr = $("#paymentQr");
     const paymentQrSummary = $("#paymentQrSummary");
@@ -1701,18 +1786,26 @@
 
     $("#downloadTickets").addEventListener("click", () => {
       const order = $("#ticketOrder")?.textContent || "";
-      const email = state.email || "";
-      const file = new Blob([
-        '<!doctype html><html lang="ru"><meta charset="utf-8">',
-        '<meta name="viewport" content="width=device-width, initial-scale=1">',
-        '<title>Демо-билет Киноплан</title>',
-        '<style>body{font:1rem system-ui;margin:2rem auto;padding:0 1rem;max-width:28rem}',
-        'h1{font-size:1.4rem}</style>',
-        '<h1>Заказ успешно оформлен</h1>',
-        '<p>Номер заказа: <strong>' + order + '</strong></p>',
-        '<p>Подтверждение отправлено на почту: ' + email + '</p>',
-        '<p>Демо-билет для прототипа.</p></html>',
-      ], { type: "text/html;charset=utf-8" });
+      const ticket = document.implementation.createHTMLDocument("Демо-билет Киноплан");
+      ticket.documentElement.lang = "ru";
+      const charset = ticket.createElement("meta");
+      charset.setAttribute("charset", "utf-8");
+      ticket.head.prepend(charset);
+      const heading = ticket.createElement("h1");
+      heading.textContent = state.film.title;
+      ticket.body.appendChild(heading);
+      [
+        `Заказ № ${order}`,
+        `${state.session.date}, ${state.session.time} · ${state.session.hall}`,
+        seatsText(),
+        `Электронная почта: ${state.email}`,
+        "Демо-билет. Не действует на входе.",
+      ].forEach((line) => {
+        const paragraph = ticket.createElement("p");
+        paragraph.textContent = line;
+        ticket.body.appendChild(paragraph);
+      });
+      const file = new Blob(["<!doctype html>" + ticket.documentElement.outerHTML], { type: "text/html;charset=utf-8" });
       const url = URL.createObjectURL(file);
       const link = document.createElement("a");
       link.href = url;
@@ -1808,18 +1901,8 @@
     $("#resumeContinue")?.addEventListener("click", () => {
       const pending = readPendingOrder();
       if (!pending) { closeResumeOrder(); return; }
-      state.film = { ...pending.film };
-      state.session = { ...pending.session };
-      state.seats = pending.seats.map((s) => ({ ...s }));
-      buildHall();
-      wireSeats();
-      syncSeats();
-      renderSessionBar();
-      bind();
-      clearPendingOrder();
       closeResumeOrder();
-      go("checkout");
-      showToast("Вернули выбранные места");
+      restorePendingOrder(pending);
     });
     $("#resumeCancel")?.addEventListener("click", () => {
       const btn = resumeTrigger;
@@ -1861,7 +1944,7 @@
       $('[data-field="email"]').dataset.invalid = "true";
       ok = false;
     }
-    if (state.phone.length !== 10) {
+    if (state.phone && state.phone.length !== 10) {
       $('[data-field="phone"]').dataset.invalid = "true";
       ok = false;
     }
@@ -1876,18 +1959,6 @@
     return ok;
   }
 
-  function validateCheckout() {
-    if (!validateContacts()) return false;
-    if (state.consent) return true;
-    $("[data-consent]").dataset.invalid = "true";
-    const error = $("#consentError");
-    if (error) error.hidden = false;
-    $("#consent").setAttribute("aria-invalid", "true");
-    $("#consent").scrollIntoView({ block: "center", behavior: "smooth" });
-    $("#consent").focus({ preventScroll: true });
-    return false;
-  }
-
   function updateTimer() {
     const active = Boolean(state.holdUntil);
     const remaining = active ? Math.max(0, Math.ceil((state.holdUntil - Date.now()) / 1000)) : 0;
@@ -1899,11 +1970,12 @@
       if (wrap) wrap.hidden = !active;
     });
     const holdHint = $("#holdHint");
-    if (holdHint) holdHint.textContent = active ? "Места в брони на время оформления." : "Можно выбрать до 6 мест. Отсчёт начнётся после выбора первого места.";
-    if (active && remaining === 0 && !(state.screen === "payment" && paymentPhase !== "ready")) {
+    if (holdHint) holdHint.textContent = active ? "Места в брони на время оформления." : `Можно выбрать до ${MAX_SEATS} мест. Отсчёт начнётся после выбора первого места.`;
+    if (active && remaining === 0 && state.screen !== "afisha" &&
+        !(state.screen === "payment" && paymentPhase !== "ready")) {
       state.seats = [];
       syncSeats();
-      if (state.screen !== "afisha") go("expired");
+      go("expired");
     }
   }
 
@@ -1988,6 +2060,9 @@
   syncSeats();
   drawQr($("#qrTicket"), 11);
   $("#qrTicket svg").setAttribute("aria-label", "Демонстрационный QR-код билета");
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) updateTimer();
+  });
   setInterval(updateTimer, 1000);
 })();
 
